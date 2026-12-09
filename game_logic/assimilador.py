@@ -53,8 +53,9 @@ class Assimilador(ChangerDice):
         return await self.change(dados)
 
     async def verify(self, cut_message: str) -> bool:
-        parasite = r"^(?:\d*d(?:6|10|12))(?:\+(?:\d*d(?:6|10|12)))*$"
-        return bool(re.fullmatch(parasite, cut_message))
+        cleaned = re.sub(r"\s+", "", cut_message)
+        parasite = r"^(?:!?\d*d(?:\d+)!?)(?:\+(?:!?\d*d(?:\d+)!?))*$"
+        return bool(re.fullmatch(parasite, cleaned))
 
     async def change(self, dados: dict) -> str:
         linhas = []

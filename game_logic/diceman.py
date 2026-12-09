@@ -1,9 +1,8 @@
-from discord.ext import commands
 import random
 import re
 
 
-class Diceman(commands.Cog):
+class Diceman():
     def __init__(self, bot):
         self.bot = bot
 
@@ -23,7 +22,8 @@ class Diceman(commands.Cog):
         partes_texto = []
         for index, bloco in enumerate(dados["blocos"]):
             if bloco["kind"] == "dice":
-                texto = f"[{', '.join(str(v) for v in bloco['resultados'])}] {bloco['quantidade']}d{bloco['lados']}"
+                sufixo = "!" if bloco.get("explosivo", False) else ""
+                texto = f"[{', '.join(str(v) for v in bloco['resultados'])}] {bloco['quantidade']}d{bloco['lados']}{sufixo}"
             else:
                 texto = str(bloco["valor"])
 
@@ -55,7 +55,14 @@ class Diceman(commands.Cog):
             if parsed["kind"] == "dice":
                 resultados = []
                 for _ in range(parsed["quantidade"]):
-                    resultados.append(random.randint(1, parsed["lados"]))
+                    total_dado = 0
+                    while True:
+                        valor = random.randint(1, parsed["lados"])
+                        total_dado += valor
+                        if not parsed["explosivo"] or valor != parsed["lados"]:
+                            break
+
+                    resultados.append(total_dado)
 
                 valor = sum(resultados) * parsed["sinal"]
                 blocos.append({
@@ -63,6 +70,7 @@ class Diceman(commands.Cog):
                     "resultados": resultados,
                     "quantidade": parsed["quantidade"],
                     "lados": parsed["lados"],
+                    "explosivo": parsed["explosivo"],
                     "valor": valor,
                 })
                 total += valor
@@ -95,6 +103,18 @@ class Diceman(commands.Cog):
         if not token:
             return None
 
+        explosivo = False
+        if token.startswith("!"):
+            explosivo = True
+            token = token[1:]
+        if token.endswith("!"):
+            explosivo = True
+            token = token[:-1]
+
+        token = token.strip()
+        if not token:
+            return None
+
         if "d" not in token:
             return {
                 "kind": "modifier",
@@ -111,4 +131,5 @@ class Diceman(commands.Cog):
             "sinal": sinal,
             "quantidade": quantidade,
             "lados": lados,
+            "explosivo": explosivo,
         }
