@@ -4,6 +4,8 @@ import re
 
 
 class Diceman(commands.Cog):
+    _PADRAO_BLOCOS = re.compile(r"[+-]?\s*[^+-]+")
+
     def __init__(self, bot):
         self.bot = bot
 
@@ -12,7 +14,7 @@ class Diceman(commands.Cog):
         if not message:
             return []
 
-        partes = re.findall(r"[+-]?\s*[^+-]+", message)
+        partes = self._PADRAO_BLOCOS.findall(message)
         return [parte.strip() for parte in partes if parte.strip()]
 
     async def roll_dice(self, message: str):
@@ -23,19 +25,17 @@ class Diceman(commands.Cog):
         partes_texto = []
         for index, bloco in enumerate(dados["blocos"]):
             if bloco["kind"] == "dice":
-                texto = f"[{', '.join(str(v) for v in bloco['resultados'])}] {bloco['quantidade']}d{bloco['lados']}"
+                resultados = ", ".join(map(str, bloco["resultados"]))
+                texto = f"[{resultados}] {bloco['quantidade']}d{bloco['lados']}"
             else:
-                texto = str(bloco["valor"])
+                valor_exibido = bloco["valor"] if index == 0 else abs(bloco["valor"])
+                texto = str(valor_exibido)
 
             if index == 0:
                 partes_texto.append(texto)
             else:
-                if bloco["kind"] == "modifier":
-                    sinal = "+" if bloco["valor"] >= 0 else "-"
-                    partes_texto.append(f"{sinal} {abs(bloco['valor'])}")
-                else:
-                    sinal = "+" if bloco["valor"] >= 0 else "-"
-                    partes_texto.append(f"{sinal} {texto}")
+                sinal = "+" if bloco["valor"] >= 0 else "-"
+                partes_texto.append(f"{sinal} {texto}")
 
         return f"{' '.join(partes_texto)} = {dados['total']}"
 
@@ -53,47 +53,41 @@ class Diceman(commands.Cog):
                 continue
 
             if parsed["kind"] == "dice":
-                resultados = []
-                for _ in range(parsed["quantidade"]):
-                    resultados.append(random.randint(1, parsed["lados"]))
-
+                quantidade = parsed["quantidade"]
+                lados = parsed["lados"]
+                resultados = [random.randint(1, lados) for _ in range(quantidade)]
                 valor = sum(resultados) * parsed["sinal"]
+
                 blocos.append({
                     "kind": "dice",
                     "resultados": resultados,
-                    "quantidade": parsed["quantidade"],
-                    "lados": parsed["lados"],
+                    "quantidade": quantidade,
+                    "lados": lados,
                     "valor": valor,
                 })
-                total += valor
             else:
                 valor = parsed["valor"] * parsed["sinal"]
                 blocos.append({
                     "kind": "modifier",
                     "valor": valor,
                 })
-                total += valor
+
+            total += valor
 
         return {"blocos": blocos, "total": total}
 
     async def parse_dice(self, token: str):
-        """
-        Divide uma string de dados em elementos para poder rolar os dados.
-        """
+        """Divide uma string de dados em elementos para poder rolar os dados."""
         token = token.strip()
         if not token:
             return None
 
         sinal = 1
-        if token.startswith("-"):
-            sinal = -1
-            token = token[1:]
-        elif token.startswith("+"):
-            token = token[1:]
-
-        token = token.strip()
-        if not token:
-            return None
+        if token.startswith(("-", "+")):
+            sinal = -1 if token[0] == "-" else 1
+            token = token[1:].strip()
+            if not token:
+                return None
 
         if "d" not in token:
             return {
@@ -103,12 +97,9 @@ class Diceman(commands.Cog):
             }
 
         quantidade_str, lados_str = token.split("d", 1)
-        quantidade = 1 if quantidade_str == "" else int(quantidade_str)
-        lados = int(lados_str)
-
         return {
             "kind": "dice",
             "sinal": sinal,
-            "quantidade": quantidade,
-            "lados": lados,
+            "quantidade": int(quantidade_str) if quantidade_str else 1,
+            "lados": int(lados_str),
         }
