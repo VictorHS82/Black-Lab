@@ -26,7 +26,8 @@ class Diceman(commands.Cog):
         for index, bloco in enumerate(dados["blocos"]):
             if bloco["kind"] == "dice":
                 resultados = ", ".join(map(str, bloco["resultados"]))
-                texto = f"[{resultados}] {bloco['quantidade']}d{bloco['lados']}"
+                tipo = bloco["tipo"]
+                texto = f"[{resultados}] {bloco['quantidade']}{tipo}{bloco['lados']}"
             else:
                 valor_exibido = bloco["valor"] if index == 0 else abs(bloco["valor"])
                 texto = str(valor_exibido)
@@ -55,11 +56,26 @@ class Diceman(commands.Cog):
             if parsed["kind"] == "dice":
                 quantidade = parsed["quantidade"]
                 lados = parsed["lados"]
-                resultados = [random.randint(1, lados) for _ in range(quantidade)]
+                tipo = parsed["tipo"]
+
+                resultados = []
+
+                for _ in range(quantidade):
+                    rolagem = random.randint(1, lados)
+                    acumulado = rolagem
+
+                    if tipo == "s":
+                        while rolagem == lados:
+                            rolagem = random.randint(1, lados)
+                            acumulado += rolagem
+
+                    resultados.append(acumulado)
+
                 valor = sum(resultados) * parsed["sinal"]
 
                 blocos.append({
                     "kind": "dice",
+                    "tipo": tipo,
                     "resultados": resultados,
                     "quantidade": quantidade,
                     "lados": lados,
@@ -89,17 +105,28 @@ class Diceman(commands.Cog):
             if not token:
                 return None
 
-        if "d" not in token:
+        if "d" not in token and "s" not in token:
             return {
                 "kind": "modifier",
                 "sinal": sinal,
                 "valor": int(token),
             }
 
-        quantidade_str, lados_str = token.split("d", 1)
+        tipo = "s" if "s" in token else "d"
+
+        quantidade_str, lados_str = token.split(tipo, 1)
+
+        quantidade = int(quantidade_str) if quantidade_str else 1
+        lados = int(lados_str)
+
+        if tipo == "s" and lados <= 1:
+            raise ValueError("Dados selvagens precisam ter pelo menos 2 faces.")
+
         return {
             "kind": "dice",
+            "tipo": tipo,
             "sinal": sinal,
-            "quantidade": int(quantidade_str) if quantidade_str else 1,
-            "lados": int(lados_str),
+            "quantidade": quantidade,
+            "lados": lados,
         }
+
